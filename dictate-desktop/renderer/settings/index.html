@@ -68,7 +68,7 @@
         color: #201f1e;
         resize: vertical;
       }
-      textarea.context.short { min-height: 72px; }
+      textarea.context.short { min-height: 280px; }
       textarea.context.tall { min-height: 120px; }
       .file-name, .count { font-size: 11px; color: #605e5c; margin: 4px 0 8px; }
       label.check { display: flex; gap: 8px; align-items: flex-start; }
@@ -101,7 +101,7 @@
     <h3>AI context</h3>
     <p class="note" id="ai-provider">Loading…</p>
     <label for="ai-instructions">Instructions</label>
-    <textarea id="ai-instructions" class="context short" placeholder="Example: Help me in a live interview for this role. Answer as me, in the first person, using my resume and the job description. Keep answers short enough to say out loud."></textarea>
+    <textarea id="ai-instructions" class="context short"></textarea>
     <p class="count" id="ai-instructions-count"></p>
 
     <label for="resume-text">Resume</label>

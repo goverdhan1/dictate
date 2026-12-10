@@ -60,5 +60,8 @@ contextBridge.exposeInMainWorld('dictateOverlay', {
   },
   setAgent(id) {
     return ipcRenderer.invoke('overlay-set-agent', { id });
+  },
+  setMenuInset(bottom) {
+    return ipcRenderer.invoke('overlay-set-menu-inset', { bottom });
   }
 });

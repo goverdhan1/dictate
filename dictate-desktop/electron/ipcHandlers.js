@@ -9,7 +9,8 @@ const {
   setOverlayOpacity,
   isOverlayCompact,
   setOverlayCompact,
-  toggleOverlayCompact
+  toggleOverlayCompact,
+  layoutAgentView
 } = require('./WindowHelper');
 const { captureScreenForSend } = require('./screenCapture');
 const { listProviders, publicProvider } = require('./aiProviders');
@@ -283,6 +284,13 @@ function setupIpc(appState, bridge, desktopWatcher = null, transcriptStore = nul
       provider,
       providers: listProviders()
     };
+  });
+
+  ipcMain.handle('overlay-set-menu-inset', async (_event, payload) => {
+    const inset = Math.max(0, Math.min(420, Math.round(Number(payload?.bottom) || 0)));
+    appState.overlayMenuInset = inset;
+    layoutAgentView(appState);
+    return { success: true, inset };
   });
 
   ipcMain.handle('overlay-set-agent', async (_event, payload) => {

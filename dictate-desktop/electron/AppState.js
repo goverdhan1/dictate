@@ -3,6 +3,7 @@ const Store = require('electron-store');
 const { DEFAULT_PROVIDER_ID, getProvider } = require('./aiProviders');
 const {
   LIMITS,
+  DEFAULT_INSTRUCTIONS,
   hasAiContext,
   mergeSavedContext,
   readContextState,
@@ -56,12 +57,12 @@ const store = new Store({
     captionMode: 'live',
     selfName: '',
     aiContext: {
-      instructions: '',
+      instructions: DEFAULT_INSTRUCTIONS,
       resumeText: '',
       resumeFileName: '',
       jdText: '',
       jdFileName: '',
-      revision: 0
+      revision: 1
     },
     aiContextApplied: {}
   }
@@ -84,6 +85,15 @@ class AppState {
     this.set('autoForwardMode', 'off');
     store.delete('forwardPrefix');
     store.delete('aiContextEverySend');
+    this.ensureDefaultInstructions();
+  }
+
+  ensureDefaultInstructions() {
+    const ctx = { ...(this.get('aiContext') || {}) };
+    if (String(ctx.instructions || '').trim()) return;
+    ctx.instructions = DEFAULT_INSTRUCTIONS;
+    ctx.revision = (Number(ctx.revision) || 0) + 1;
+    this.set('aiContext', ctx);
   }
 
   get(key) {

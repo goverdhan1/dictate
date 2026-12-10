@@ -7,6 +7,8 @@ const {
   showOverlayWindow
 } = require('./WindowHelper');
 const { setupIpc } = require('./ipcHandlers');
+const { stopProcessCaptureExclusion } = require('../native/windows-stealth');
+const { stopCursorCloak } = require('./cursorCloak');
 const { BridgeRouter } = require('./BridgeRouter');
 const { BridgeServer } = require('./BridgeServer');
 const { DesktopCaptionWatcher } = require('./DesktopCaptionWatcher');
@@ -184,6 +186,8 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  stopCursorCloak();
+  stopProcessCaptureExclusion();
   desktopWatcher.stop();
   try { transcriptStore.saveNow(); } catch { /* ignore */ }
 });

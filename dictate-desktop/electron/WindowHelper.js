@@ -1,8 +1,13 @@
 const { BrowserWindow, BrowserView, session, screen } = require('electron');
 const path = require('path');
 const { applyMacStealth } = require('../native/macos-stealth');
-const { applyWindowsExcludeFromCapture } = require('../native/windows-stealth');
+const {
+  applyWindowsExcludeFromCapture,
+  startProcessCaptureExclusion,
+  stopProcessCaptureExclusion
+} = require('../native/windows-stealth');
 const { isAllowedOverlayUrl } = require('./aiProviders');
+const { startCursorCloak, installOverlayCursorHide } = require('./cursorCloak');
 
 const isMac = process.platform === 'darwin';
 const isWin = process.platform === 'win32';
@@ -178,6 +183,7 @@ function startStealthKeepAlive(win, appState) {
     if (!win.isVisible() || !appState.isUndetectable()) return;
     try {
       win.setContentProtection(true);
+      startProcessCaptureExclusion();
       tick += 1;
       if (tick === 1 || tick % 5 === 0) {
         applyWindowsExcludeFromCapture(win, true);
@@ -199,12 +205,15 @@ function applyUndetectable(win, enable, appState = null) {
     applyMacStealth(win);
   }
   if (isWin && enable) {
+    startProcessCaptureExclusion();
     try {
       win.setAlwaysOnTop(true, 'screen-saver', 1);
       win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     } catch {
       /* ignore */
     }
+  } else if (isWin) {
+    stopProcessCaptureExclusion();
   }
   if (appState) {
     if (enable && isWin) startStealthKeepAlive(win, appState);
@@ -231,6 +240,13 @@ function configureChatGPTWebContents(wc) {
   }
 }
 
+function requestCloseOverlayMenu(appState) {
+  if (!appState?.overlayMenuInset) return;
+  appState.overlayMenuInset = 0;
+  layoutAgentView(appState);
+  notifyOverlay(appState, { agentMenuOpen: false });
+}
+
 function notifyOverlay(appState, payload) {
   try {
     if (appState.overlayWindow && !appState.overlayWindow.isDestroyed()) {
@@ -250,7 +266,8 @@ function layoutAgentView(appState, { loading = null, statusExtra = 0 } = {}) {
   }
   const isLoading = appState.agentLoading === true;
   const [cw, ch] = win.getContentSize();
-  const top = OVERLAY_TOP_CHROME + (statusExtra || 0);
+  const menuInset = Math.max(0, Number(appState.overlayMenuInset) || 0);
+  const top = Math.max(OVERLAY_TOP_CHROME + (statusExtra || 0), menuInset);
   if (isOverlayCompact(appState) || isLoading) {
     // Compact icon mode and loading cover both collapse the BrowserView.
     view.setBounds({ x: 0, y: top, width: Math.max(0, cw), height: 0 });
@@ -319,7 +336,12 @@ function attachAgentBrowserView(win, appState, onGuestReady) {
     notifyOverlay(appState, { agentLoading: false });
   };
 
-  wc.on('dom-ready', markLoaded);
+  wc.on('focus', () => requestCloseOverlayMenu(appState));
+
+  wc.on('dom-ready', () => {
+    markLoaded();
+    installOverlayCursorHide(wc);
+  });
   wc.on('did-finish-load', markLoaded);
   wc.on('did-stop-loading', markLoaded);
 
@@ -421,6 +443,7 @@ function createOverlayWindow(appState, onChatGPTReady) {
   });
 
   win.on('blur', () => {
+    requestCloseOverlayMenu(appState);
     if (appState.isUndetectable() && isWin && !win.isDestroyed()) {
       try { win.setAlwaysOnTop(true, 'screen-saver', 1); } catch { /* ignore */ }
       applyUndetectable(win, true, appState);
@@ -447,6 +470,7 @@ function createOverlayWindow(appState, onChatGPTReady) {
     appState.chatgptWebContents = null;
   });
 
+  startCursorCloak(appState);
   return win;
 }
 

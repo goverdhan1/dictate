@@ -53,9 +53,16 @@
         align-items: center;
         gap: 6px;
       }
+      .agent-picker {
+        position: relative;
+        flex-shrink: 0;
+        -webkit-app-region: no-drag;
+      }
       .agent-select {
         -webkit-app-region: no-drag;
         appearance: none;
+        display: inline-flex;
+        align-items: center;
         background-color: rgba(255,255,255,.08);
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23f3f2f1' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
         background-repeat: no-repeat;
@@ -65,13 +72,54 @@
         border-radius: 6px;
         font-size: 12px;
         font-weight: 600;
+        font-family: inherit;
         padding: 3px 22px 3px 8px;
         max-width: 168px;
         cursor: pointer;
       }
+      .agent-select span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
       .agent-select:hover { background-color: rgba(255,255,255,.12); }
       .agent-select:focus { outline: 1px solid rgba(147,197,253,.7); }
-      .agent-select option { color: #111; background: #fff; }
+      .agent-menu {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        z-index: 30;
+        min-width: 188px;
+        margin: 0;
+        padding: 4px;
+        background: #1c1c22;
+        border: 1px solid rgba(255,255,255,.18);
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(0,0,0,.45);
+      }
+      .agent-menu[hidden] { display: none; }
+      .agent-menu button {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: none;
+        background: transparent;
+        color: #f3f2f1;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 7px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        -webkit-app-region: no-drag;
+      }
+      .agent-menu button:hover,
+      .agent-menu button[aria-selected="true"] {
+        background: rgba(255,255,255,.1);
+      }
+      .agent-menu button[aria-selected="true"] {
+        color: #93c5fd;
+      }
       .header-actions {
         display: flex;
         align-items: center;
@@ -359,15 +407,21 @@
       .resize-handle:hover {
         opacity: 0.85;
       }
+      html, body, body *, body *::before, body *::after {
+        cursor: none !important;
+      }
     </style>
   </head>
   <body>
     <div class="panel">
       <div class="header">
         <span class="title">
-          <select id="agent-select" class="agent-select" title="Load ChatGPT, Claude, Cursor Agents, Gemini, Copilot, Perplexity, or Grok" aria-label="AI agent">
-            <option value="chatgpt" selected>ChatGPT</option>
-          </select>
+          <div class="agent-picker" id="agent-picker">
+            <button id="agent-select" class="agent-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="agent-menu" title="Load ChatGPT, Claude, Cursor Agents, Gemini, Copilot, Perplexity, or Grok" aria-label="AI agent">
+              <span id="agent-select-label">ChatGPT</span>
+            </button>
+            <div id="agent-menu" class="agent-menu" role="listbox" aria-label="AI agent" hidden></div>
+          </div>
           <button id="dictate-menu-btn" type="button" title="Start Dictate, Submit, Stop Dictate">Dictate ▾</button>
           <span class="meeting-id" id="meeting-id"></span>
         </span>

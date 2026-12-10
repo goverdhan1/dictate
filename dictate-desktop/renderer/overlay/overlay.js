@@ -16,6 +16,8 @@ const joinBtn = document.getElementById('join-btn');
 const meetingIdEl = document.getElementById('meeting-id');
 const loadingEl = document.getElementById('chatgpt-loading');
 const agentSelect = document.getElementById('agent-select');
+const agentSelectLabel = document.getElementById('agent-select-label');
+const agentMenu = document.getElementById('agent-menu');
 
 let sendBusy = false;
 let shotBusy = false;
@@ -27,6 +29,8 @@ let resizeLastY = 0;
 let statusTimer = null;
 let joinUrl = 'https://app.zoom.us/wc/join';
 let currentAgent = { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com' };
+let agentProviders = [currentAgent];
+let agentMenuOpen = false;
 let lastMeetingId = '';
 let lastMeetingIdDisplay = '';
 let loadingWatchdog = null;
@@ -60,9 +64,10 @@ function hideAgentLoading() {
 function applyAgentUi(provider, { loading = false } = {}) {
   if (!provider?.id) return;
   currentAgent = provider;
-  if (agentSelect && agentSelect.value !== provider.id) {
-    agentSelect.value = provider.id;
-  }
+  if (agentSelectLabel) agentSelectLabel.textContent = provider.name;
+  agentMenu?.querySelectorAll('button').forEach((btn) => {
+    btn.setAttribute('aria-selected', btn.dataset.id === provider.id ? 'true' : 'false');
+  });
   if (sendBtn) {
     sendBtn.title = `Send saved unsent captions to ${provider.name}`;
   }
@@ -100,16 +105,44 @@ async function loadAgent(id) {
   return provider;
 }
 
+function setAgentMenuOpen(open) {
+  const next = !!open;
+  if (next === agentMenuOpen) return;
+  agentMenuOpen = next;
+  if (agentMenu) agentMenu.hidden = !next;
+  agentSelect?.setAttribute('aria-expanded', next ? 'true' : 'false');
+  const publish = () => {
+    const bottom = next && agentMenu ? Math.ceil(agentMenu.getBoundingClientRect().bottom) : 0;
+    window.dictateOverlay?.setMenuInset?.(bottom)?.catch(() => {});
+  };
+  if (next) requestAnimationFrame(publish);
+  else publish();
+}
+
 function fillAgentSelect(providers, selectedId) {
-  if (!agentSelect || !Array.isArray(providers) || !providers.length) return;
-  agentSelect.innerHTML = '';
+  if (!agentMenu || !Array.isArray(providers) || !providers.length) return;
+  agentProviders = providers;
+  const selected = selectedId || providers[0].id;
+  agentMenu.innerHTML = '';
   for (const p of providers) {
-    const opt = document.createElement('option');
-    opt.value = p.id;
-    opt.textContent = p.name;
-    agentSelect.appendChild(opt);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.role = 'option';
+    btn.dataset.id = p.id;
+    btn.textContent = p.name;
+    btn.setAttribute('aria-selected', p.id === selected ? 'true' : 'false');
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.id;
+      setAgentMenuOpen(false);
+      if (id && id !== currentAgent.id) {
+        loadAgent(id).catch((err) => setStatus(String(err?.message || err), true));
+      }
+    });
+    agentMenu.appendChild(btn);
   }
-  agentSelect.value = selectedId || providers[0].id;
+  const match = providers.find((p) => p.id === selected) || providers[0];
+  if (agentSelectLabel && match?.name) agentSelectLabel.textContent = match.name;
 }
 
 function formatMeetingId(id) {
@@ -174,6 +207,7 @@ function applyCaptionMode(mode) {
 
 function applyCompactUi(compact) {
   isCompact = !!compact;
+  if (isCompact) setAgentMenuOpen(false);
   document.documentElement.classList.toggle('compact', isCompact);
   document.body.classList.toggle('compact', isCompact);
   if (compactBtn) {
@@ -222,6 +256,7 @@ function render(data) {
   if (data.captionMode) applyCaptionMode(data.captionMode);
   if (typeof data.compact === 'boolean') applyCompactUi(data.compact);
   if (typeof data.opacity === 'number') applyOpacityUi(data.opacity);
+  if (data.agentMenuOpen === false) setAgentMenuOpen(false);
   if (data.agent?.id) {
     applyAgentUi(data.agent);
   }
@@ -375,7 +410,7 @@ function setupResize() {
 
 function isHeaderInteractiveTarget(target) {
   return !!target?.closest?.(
-    'button, select, input, label, a, .opacity-control, .header-actions, #dictate-menu-btn, #agent-select'
+    'button, select, input, label, a, .opacity-control, .header-actions, .agent-picker, #dictate-menu-btn, #agent-select'
   );
 }
 
@@ -569,8 +604,18 @@ if (window.dictateOverlay) {
     if (typeof res?.opacity === 'number') applyOpacityUi(res.opacity);
   }).catch(() => {});
   agentSelect?.addEventListener('mousedown', (e) => e.stopPropagation());
-  agentSelect?.addEventListener('change', () => {
-    loadAgent(agentSelect.value).catch((e) => setStatus(String(e?.message || e), true));
+  agentSelect?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!agentProviders.length) return;
+    setAgentMenuOpen(!agentMenuOpen);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!agentMenuOpen) return;
+    if (e.target?.closest?.('#agent-picker')) return;
+    setAgentMenuOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && agentMenuOpen) setAgentMenuOpen(false);
   });
   window.dictateOverlay.getAgent?.().then((res) => {
     if (Array.isArray(res?.providers)) {
