@@ -1,4 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
+const { initCursorCloakRenderer } = require('../cursorCloakRenderer');
+
+initCursorCloakRenderer();
 
 contextBridge.exposeInMainWorld('__dictateApi', {
   invoke(channel, payload) {

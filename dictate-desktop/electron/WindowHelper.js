@@ -7,7 +7,11 @@ const {
   stopProcessCaptureExclusion
 } = require('../native/windows-stealth');
 const { isAllowedOverlayUrl } = require('./aiProviders');
-const { startCursorCloak, installOverlayCursorHide } = require('./cursorCloak');
+const {
+  startCursorCloak,
+  stopCursorCloak,
+  installOverlayCursorHide
+} = require('./cursorCloak');
 
 const isMac = process.platform === 'darwin';
 const isWin = process.platform === 'win32';
@@ -302,6 +306,7 @@ function attachAgentBrowserView(win, appState, onGuestReady) {
   const wc = view.webContents;
   appState.chatgptWebContents = wc;
   configureChatGPTWebContents(wc);
+  installOverlayCursorHide(wc);
 
   wc.setWindowOpenHandler(({ url }) => {
     try {
@@ -416,6 +421,7 @@ function createOverlayWindow(appState, onChatGPTReady) {
   appState.overlayCompact = false;
   appState.overlayRestoredBounds = null;
   attachAgentBrowserView(win, appState, onChatGPTReady);
+  startCursorCloak(appState);
   win.loadFile(path.join(__dirname, '..', 'renderer', 'overlay', 'index.html'));
 
   win.once('ready-to-show', () => {
@@ -458,6 +464,7 @@ function createOverlayWindow(appState, onChatGPTReady) {
 
   win.on('closed', () => {
     stopStealthKeepAlive(win);
+    stopCursorCloak();
     try {
       if (appState.agentView) {
         win.removeBrowserView?.(appState.agentView);
@@ -470,7 +477,6 @@ function createOverlayWindow(appState, onChatGPTReady) {
     appState.chatgptWebContents = null;
   });
 
-  startCursorCloak(appState);
   return win;
 }
 

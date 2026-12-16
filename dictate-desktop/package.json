@@ -1,6 +1,6 @@
 {
   "name": "dictate-desktop",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Dictate desktop shell with capture-excluded ChatGPT overlay for virtual meetings",
   "homepage": "https://github.com/goverdhan1/dictate",
   "main": "electron/main.js",
